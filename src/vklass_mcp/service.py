@@ -17,6 +17,7 @@ from vklass_mcp.parsers import (
     normalize_care_schedule,
     normalize_news_items,
     parse_children_authoritative,
+    parse_news_article,
     parse_study_courses,
     parse_weekly_reports,
     plain_text,
@@ -330,18 +331,19 @@ class VklassService:
             raise
         except Exception:
             return record
-        body = plain_text(html)
-        if record:
-            data = {**record["data"], "detail_fetched": True}
-            updated = {
-                **record,
-                "body_text": body,
-                "body_html": html,
-                "data": data,
-            }
-            await self.store.upsert_records([updated])
-            return await self.store.get_record(record["kind"], record["key"])
-        return None
+        article = parse_news_article(html, article_id)
+        if article is None:
+            # Unknown page layout: keep the cached record rather than page chrome.
+            return record
+        data = {**record["data"], "detail_fetched": True, "attachments": article["files"]}
+        updated = {
+            **record,
+            "body_text": article["body_text"] or record.get("body_text") or "",
+            "body_html": article["body_html"],
+            "data": data,
+        }
+        await self.store.upsert_records([updated])
+        return await self.store.get_record(record["kind"], record["key"])
 
     async def status(self) -> dict[str, Any]:
         metadata = await self.store.metadata()

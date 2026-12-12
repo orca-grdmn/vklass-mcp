@@ -234,6 +234,57 @@ def normalize_news_item(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_NEWS_FEED_VIEW = re.compile(
+    r"enhanceServerHtml\('(?P<component>[A-Za-z0-9_-]+)',\s*'(?P<view>[^']*news-feed-model[^']*)'"
+)
+
+
+def parse_news_article(html: str, article_id: str) -> dict[str, Any] | None:
+    """Extract one article from the ``/Home/News/<id>`` page.
+
+    The page renders articles client-side: ``<vkau-news-article>`` is empty and the
+    content sits in an embedded ``news-feed-model`` JSON (``newsArticles``). Turning the
+    whole page into text yields only menus, so read the JSON instead. Returns ``None``
+    when the article cannot be found, so callers can keep what they already have.
+    """
+
+    match = _NEWS_FEED_VIEW.search(html)
+    if not match:
+        return None
+    payload = _aurelia_payload(html, component=match["component"], view=match["view"])
+    if not isinstance(payload, dict) or not isinstance(payload.get("newsArticles"), list):
+        return None
+    article = next(
+        (
+            item
+            for item in payload["newsArticles"]
+            if isinstance(item, dict) and str(item.get("id")) == str(article_id)
+        ),
+        None,
+    )
+    if article is None:
+        return None
+    body_html = str(article.get("text") or "")
+    intro = plain_text(article.get("introText"))
+    files = [
+        {
+            "name": plain_text(item.get("nameWithExtension") or item.get("name")),
+            "extension": plain_text(item.get("extension")),
+            "url": _url_without_query(str(item.get("url") or "")),
+        }
+        for item in article.get("files") or []
+        if isinstance(item, dict)
+    ]
+    return {
+        "title": plain_text(article.get("title")),
+        "body_text": html_to_text(body_html) or intro,
+        "body_html": body_html,
+        "intro_text": intro,
+        "files": files,
+        "publish_date": _iso_date(article.get("publishDate")),
+    }
+
+
 def parse_weekly_reports(html: str) -> list[dict[str, Any]]:
     soup = BeautifulSoup(html, "html.parser")
     records: list[dict[str, Any]] = []

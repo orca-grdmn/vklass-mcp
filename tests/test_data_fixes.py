@@ -39,3 +39,69 @@ def test_news_child_filter_matches_by_name() -> None:
     assert not record_matches_child(targeted, "Bo Example")
     assert record_matches_child(general, "Bo Example")
     assert record_matches_child({"data": {"children": [{"id": 0}]}}, "Bo Example")
+
+
+def _news_page(articles: list[dict[str, object]], initial: int) -> str:
+    import json as _json
+
+    payload = _json.dumps({"initialNewsId": initial, "newsArticles": articles})
+    view = "common/views/shared/display-templates/news-feed-model/news-feed-model"
+    return (
+        "<html><body><nav>Vklass Nyheter Sök och filtrera Återställ</nav>"
+        "<vkau-news-article></vkau-news-article>"
+        f"<script>enhanceServerHtml('FAKEABCD', '{view}', '{payload}');</script>"
+        "</body></html>"
+    )
+
+
+def test_news_article_is_read_from_embedded_json_not_page_chrome() -> None:
+    from vklass_mcp.parsers import parse_news_article
+
+    page = _news_page(
+        [
+            {"id": 111, "title": "Other", "text": "<p>Not this one</p>"},
+            {
+                "id": 222,
+                "title": "Veckobrev v50",
+                "publishDate": "2026-12-11",
+                "introText": "Kort intro",
+                "text": "<p>Hej! Detta är veckobrevet.</p>",
+                "files": [
+                    {
+                        "nameWithExtension": "veckobrev.pdf",
+                        "extension": ".pdf",
+                        "url": "https://files.vklass.se/fake/abc?token=secret",
+                    }
+                ],
+            },
+        ],
+        initial=222,
+    )
+
+    article = parse_news_article(page, "222")
+
+    assert article is not None
+    assert article["body_text"] == "Hej! Detta är veckobrevet."
+    assert "Sök och filtrera" not in article["body_text"]
+    assert article["files"] == [
+        {
+            "name": "veckobrev.pdf",
+            "extension": ".pdf",
+            "url": "https://files.vklass.se/fake/abc",
+        }
+    ]
+
+
+def test_news_article_falls_back_to_intro_when_text_is_empty() -> None:
+    from vklass_mcp.parsers import parse_news_article
+
+    page = _news_page([{"id": 5, "title": "Brev", "introText": "Se bifogad fil", "text": ""}], 5)
+    article = parse_news_article(page, "5")
+    assert article is not None and article["body_text"] == "Se bifogad fil"
+
+
+def test_news_article_unknown_layout_returns_none() -> None:
+    from vklass_mcp.parsers import parse_news_article
+
+    assert parse_news_article("<html><body>menu only</body></html>", "5") is None
+    assert parse_news_article(_news_page([{"id": 1}], 1), "2") is None
