@@ -11,6 +11,7 @@ QR code is drawn on screen only; nothing is logged.
 
 from __future__ import annotations
 
+import http.client
 import json
 import sys
 import time
@@ -37,17 +38,29 @@ Opener = Any  # urllib.request.OpenerDirector, or a test double with .open()
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1 or argv[0] in {"-h", "--help"}:
+    if not argv or argv[0] in {"-h", "--help"}:
         print("usage: vklass-mcp qr '<authorization URL from your MCP client>'", file=sys.stderr)
         return 2
     try:
-        return run(argv[0])
+        return run(clean_url(argv))
     except LoginError as error:
         print(f"\nLogin failed: {error}", file=sys.stderr)
+        return 1
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as error:
+        print(f"\nLogin failed: could not talk to the server ({error})", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("\nCancelled.", file=sys.stderr)
         return 130
+
+
+def clean_url(parts: list[str]) -> str:
+    """Rejoin a URL that terminal wrapping split with spaces or newlines.
+
+    A valid URL never contains raw whitespace, so all of it is removed.
+    """
+
+    return "".join("".join(parts).split())
 
 
 def run(

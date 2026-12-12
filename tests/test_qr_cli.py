@@ -155,3 +155,13 @@ def test_render_qr_text_draws_a_block_code() -> None:
     lines = art.strip("\n").splitlines()
     assert len(lines) > 10
     assert any(ch in art for ch in "█▀▄")
+
+
+def test_clean_url_rejoins_terminal_wrapped_urls() -> None:
+    from vklass_mcp.qr_cli import clean_url
+
+    wrapped = ["http://127.0.0.1:8000/authorize?client_id=fake-cli ent-id&state=ab\ncd"]
+    assert (
+        clean_url(wrapped) == "http://127.0.0.1:8000/authorize?client_id=fake-client-id&state=abcd"
+    )
+    assert clean_url(["http://h/authorize?a=1", "&b=2"]) == "http://h/authorize?a=1&b=2"
