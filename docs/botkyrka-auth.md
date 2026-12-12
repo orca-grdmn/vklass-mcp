@@ -1,11 +1,29 @@
 # Botkyrka kommun: Vklass authentication
 
-Status: research notes, not yet verified against a live flow. Built from public
-guardian guides, one unauthenticated request to the public entry-point URL
-(redirect not followed), the public Skolfederation member list, and the
-existing Göteborg module. No login was attempted, and no traffic is stored.
-The Botkyrka IdP entity ID below is read from one redirect header and is
-unconfirmed by any second source.
+Status: implemented in `src/vklass_mcp/vklass/auth/botkyrka.py` and verified
+with one live login (see below). The research notes further down were written
+before that login, from public guardian guides, one unauthenticated request to
+the public entry-point URL, the public Skolfederation member list, two
+structure-only reads of user-run browser traces, and the Göteborg module.
+No traffic is stored in this repository.
+
+## Live verification (2026-12-12)
+
+The project owner logged in with BankID through a locally run server
+(`VKLASS_MUNICIPALITY=botkyrka`, branch `botkyrka-support`) using the terminal
+QR login (`vklass-mcp qr`). Observed:
+
+- OAuth plus BankID login succeeded, and a full sync completed in about 3 seconds
+  with calendar, care schedule, weekly report, assignment, news, weekly letter,
+  meal, absence and notification records.
+- Three wards were listed, and news and weekly letters carried Botkyrka school
+  tags, so the IdP and organisation wiring is correct.
+- No write tools were called.
+
+This confirms the hosts and the flow described below for the QR ("annan enhet")
+BankID method. Same-device BankID and Freja eID+ remain untested. Data issues
+found during that session (date parsing, study course sync, child filter,
+capabilities scope, article text) were fixed separately.
 
 ## What public sources establish
 
