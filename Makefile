@@ -33,7 +33,7 @@ privacy-check:
 
 secrets-scan:
 	@command -v betterleaks >/dev/null || { echo "betterleaks is not installed: https://github.com/betterleaks/betterleaks"; exit 1; }
-	betterleaks git -v
+	betterleaks git -v --redact --no-banner
 
 install-hooks:
 	git config core.hooksPath .githooks

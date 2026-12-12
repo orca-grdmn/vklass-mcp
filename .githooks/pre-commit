@@ -4,5 +4,5 @@
 set -e
 python3 -I scripts/privacy_check.py --staged
 if command -v betterleaks >/dev/null 2>&1; then
-    betterleaks git --pre-commit --staged --no-banner
+    betterleaks git --pre-commit --staged --no-banner --redact
 fi
