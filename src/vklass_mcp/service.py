@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from vklass_mcp.attachments import extract_text
 from vklass_mcp.config import Settings
 from vklass_mcp.parsers import (
     normalize_calendar_events,
@@ -18,6 +19,7 @@ from vklass_mcp.parsers import (
     normalize_news_items,
     parse_children_authoritative,
     parse_news_article,
+    parse_news_attachments,
     parse_study_courses,
     parse_weekly_reports,
     plain_text,
@@ -35,6 +37,9 @@ from vklass_mcp.vklass.client import (
 )
 
 _LOG = logging.getLogger(__name__)
+
+ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024
+ATTACHMENT_MAX_CHARS = 100_000
 
 
 class VklassService:
@@ -344,6 +349,44 @@ class VklassService:
         }
         await self.store.upsert_records([updated])
         return await self.store.get_record(record["kind"], record["key"])
+
+    async def get_attachment_text(self, article_id: str, index: int) -> dict[str, Any]:
+        """Download one news attachment through the session and return its text."""
+
+        if not article_id.isdigit():
+            raise ValueError("article IDs must be numeric")
+        if not self.client.authenticated:
+            raise AuthenticationRequired("BankID login is required to fetch attachments")
+        try:
+            html = await self.client.news_article(article_id)
+            attachments = parse_news_attachments(html, article_id)
+            if attachments is None:
+                raise ValueError("the article or its attachments could not be found")
+            if not 0 <= index < len(attachments):
+                raise ValueError(f"attachment index must be between 0 and {len(attachments) - 1}")
+            chosen = attachments[index]
+            data, content_type = await self.client.download_attachment(
+                chosen["url"], ATTACHMENT_MAX_BYTES
+            )
+        except AuthenticationRequired:
+            await self._mark_authentication_required()
+            raise
+        extracted = extract_text(data, chosen["name"], content_type)
+        text = extracted["text"]
+        truncated = len(text) > ATTACHMENT_MAX_CHARS
+        result = {
+            "article_id": article_id,
+            "index": index,
+            "name": chosen["name"],
+            "format": extracted["format"],
+            "size_bytes": len(data),
+            "text": text[:ATTACHMENT_MAX_CHARS],
+            "truncated": truncated,
+            "attachments": [item["name"] for item in attachments],
+        }
+        if "error" in extracted:
+            result["error"] = extracted["error"]
+        return result
 
     async def status(self) -> dict[str, Any]:
         metadata = await self.store.metadata()

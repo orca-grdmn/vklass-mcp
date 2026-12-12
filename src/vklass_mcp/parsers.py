@@ -239,6 +239,43 @@ _NEWS_FEED_VIEW = re.compile(
 )
 
 
+def parse_news_attachments(html: str, article_id: str) -> list[dict[str, str]] | None:
+    """Attachments of one article with their full URLs, for fetching only.
+
+    The URLs keep their query string; never store or return them to clients.
+    """
+
+    article = _news_article_raw(html, article_id)
+    if article is None:
+        return None
+    return [
+        {
+            "name": plain_text(item.get("nameWithExtension") or item.get("name")),
+            "extension": plain_text(item.get("extension")),
+            "url": str(item.get("url") or ""),
+        }
+        for item in article.get("files") or []
+        if isinstance(item, dict) and not item.get("isLink") and not item.get("isFolder")
+    ]
+
+
+def _news_article_raw(html: str, article_id: str) -> dict[str, Any] | None:
+    match = _NEWS_FEED_VIEW.search(html)
+    if not match:
+        return None
+    payload = _aurelia_payload(html, component=match["component"], view=match["view"])
+    if not isinstance(payload, dict) or not isinstance(payload.get("newsArticles"), list):
+        return None
+    return next(
+        (
+            item
+            for item in payload["newsArticles"]
+            if isinstance(item, dict) and str(item.get("id")) == str(article_id)
+        ),
+        None,
+    )
+
+
 def parse_news_article(html: str, article_id: str) -> dict[str, Any] | None:
     """Extract one article from the ``/Home/News/<id>`` page.
 
@@ -248,20 +285,7 @@ def parse_news_article(html: str, article_id: str) -> dict[str, Any] | None:
     when the article cannot be found, so callers can keep what they already have.
     """
 
-    match = _NEWS_FEED_VIEW.search(html)
-    if not match:
-        return None
-    payload = _aurelia_payload(html, component=match["component"], view=match["view"])
-    if not isinstance(payload, dict) or not isinstance(payload.get("newsArticles"), list):
-        return None
-    article = next(
-        (
-            item
-            for item in payload["newsArticles"]
-            if isinstance(item, dict) and str(item.get("id")) == str(article_id)
-        ),
-        None,
-    )
+    article = _news_article_raw(html, article_id)
     if article is None:
         return None
     body_html = str(article.get("text") or "")

@@ -23,6 +23,8 @@ _LOG = logging.getLogger(__name__)
 
 CUSTODIAN_BASE = "https://custodian.vklass.se"
 AUTH_COOKIE_NAME = "se.vklass.authentication"
+# News attachments live on the Vklass file host; extend only after checking a redirect.
+ATTACHMENT_HOSTS = frozenset({"files.vklass.se"})
 CookieCallback = Callable[[str], Awaitable[None]]
 QRCallback = Callable[[str], Awaitable[None]]
 
@@ -239,6 +241,47 @@ class VklassClient:
         if not article_id.isdigit():
             raise ValueError("news article IDs must be numeric")
         return await self.get_text(f"/Home/News/{article_id}")
+
+    async def download_attachment(self, url: str, max_bytes: int) -> tuple[bytes, str]:
+        """Download a news attachment with the session, from allow-listed hosts only.
+
+        Redirects are followed manually and only to allow-listed hosts; anything else
+        is refused with the host name so the allow-list can be extended deliberately.
+        Returns the body and its content type.
+        """
+
+        if not self.authenticated:
+            raise AuthenticationRequired("Vklass login is required")
+        current = url
+        async with self._operation_lock:
+            for _ in range(4):
+                parsed = urlparse(current)
+                if parsed.scheme != "https" or parsed.hostname not in ATTACHMENT_HOSTS:
+                    raise VklassResponseError(
+                        f"attachment host {parsed.hostname or '?'} is not allow-listed"
+                    )
+                if parsed.port not in (None, 443):
+                    raise VklassResponseError("attachment URL uses an unexpected port")
+                async with self._session.get(current, allow_redirects=False) as response:
+                    if response.status in (301, 302, 303, 307, 308):
+                        location = response.headers.get("Location", "")
+                        current = urljoin(current, location)
+                        continue
+                    if response.status in (401, 403):
+                        raise VklassResponseError("Vklass refused access to the attachment")
+                    if response.status != 200:
+                        raise VklassResponseError(f"attachment returned HTTP {response.status}")
+                    declared = response.content_length
+                    if declared is not None and declared > max_bytes:
+                        raise VklassResponseError("attachment is larger than the size limit")
+                    body = bytearray()
+                    async for chunk in response.content.iter_chunked(65536):
+                        body.extend(chunk)
+                        if len(body) > max_bytes:
+                            raise VklassResponseError("attachment is larger than the size limit")
+                    content_type = response.headers.get("Content-Type", "").split(";")[0].strip()
+                    return bytes(body), content_type.lower()
+        raise VklassResponseError("attachment exceeded the redirect limit")
 
     async def calendar(
         self,

@@ -13,6 +13,7 @@ dependencies = [
   "cryptography>=46,<47",
   "mcp[cli]>=1.29,<2",
   "pydantic-settings>=2.12,<3",
+  "pypdf>=5,<7",
   "python-dateutil>=2.9,<3",
   "qrcode[pil]>=8.2,<9",
   "uvicorn>=0.40,<1",
