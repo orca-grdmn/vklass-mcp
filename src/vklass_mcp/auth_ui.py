@@ -120,6 +120,19 @@ def register_auth_routes(
         image.save(buffer)
         return Response(buffer.getvalue(), media_type="image/png", headers=_security_headers())
 
+    @mcp.custom_route(f"{prefix}/qr.txt", methods=["GET"], include_in_schema=False)
+    async def authorization_qr_text(request: Request) -> Response:
+        """The same rotating QR code as qr.png, drawn with text for headless terminals."""
+
+        flow = _flow(provider, request)
+        if flow is None or not flow.qr_seed:
+            return Response(status_code=404)
+        return Response(
+            render_qr_text(flow.qr_seed),
+            media_type="text/plain; charset=utf-8",
+            headers=_security_headers(),
+        )
+
     @mcp.custom_route(f"{prefix}/start", methods=["POST"], include_in_schema=False)
     async def start_bankid(request: Request) -> Response:
         denied = _authorize_write(request, settings)
@@ -241,6 +254,21 @@ async def _run_bankid(
         flow.qr_seed = None
         flow.qr_revision += 1
         await client.close()
+
+
+def render_qr_text(seed: str) -> str:
+    """Draw ``seed`` as a QR code using block characters, dark modules on a light terminal."""
+
+    import io
+
+    import qrcode
+
+    code = qrcode.QRCode(border=2)
+    code.add_data(seed)
+    code.make(fit=True)
+    out = io.StringIO()
+    code.print_ascii(out=out, invert=True)
+    return out.getvalue()
 
 
 def _flow(provider: OAuthProvider, request: Request) -> PendingAuthorization | None:

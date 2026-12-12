@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 
 import uvicorn
 
@@ -11,6 +12,10 @@ from vklass_mcp.config import Settings
 
 
 def main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] == "qr":
+        from vklass_mcp.qr_cli import main as qr_main
+
+        raise SystemExit(qr_main(sys.argv[2:]))
     settings = Settings()
     settings.validate_security()
     logging.basicConfig(
