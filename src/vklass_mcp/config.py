@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     session_name: str = "session.json.fernet"
 
     municipality: Literal["goteborg", "botkyrka"] = "goteborg"
+    # Server-wide read-only mode: no absence tools and no vklass.write grants.
+    read_only: bool = False
     organisation_id: int = 190
     sync_interval_seconds: int = Field(default=1800, ge=300)
     keepalive_interval_seconds: int = Field(default=600, ge=300)

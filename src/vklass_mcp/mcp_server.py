@@ -40,13 +40,16 @@ _WRITE = ToolAnnotations(
 )
 
 
-def register_tools(mcp: FastMCP[Any], registry: UserRegistry) -> None:
+def register_tools(mcp: FastMCP[Any], registry: UserRegistry, *, read_only: bool = False) -> None:
+    """Register the Vklass tools; with ``read_only`` the absence tools are left out."""
+
     @mcp.tool(annotations=_READ_ONLY)
     async def vklass_capabilities() -> dict[str, Any]:
         """List Vklass features and the implementation/support level of each."""
 
         token = get_access_token()
-        return capabilities_payload(token.scopes if token else [])
+        scopes = [] if read_only or token is None else list(token.scopes)
+        return capabilities_payload(scopes, server_read_only=read_only)
 
     @mcp.tool(annotations=_READ_ONLY)
     async def vklass_status() -> dict[str, Any]:
@@ -75,49 +78,51 @@ def register_tools(mcp: FastMCP[Any], registry: UserRegistry) -> None:
         service = await _current_service(registry)
         return await service.sync_all()
 
-    @mcp.tool(annotations=_WRITE)
-    async def vklass_report_absence_today(
-        child: str,
-        confirm: bool = False,
-    ) -> dict[str, Any]:
-        """Report a child absent today in Vklass. Requires vklass.write and confirm=true.
+    if not read_only:
 
-        Vklass applies the school's configured meaning of its Today quick option, which may
-        mean the full day or the remainder of the day. This creates a real absence report.
-        """
+        @mcp.tool(annotations=_WRITE)
+        async def vklass_report_absence_today(
+            child: str,
+            confirm: bool = False,
+        ) -> dict[str, Any]:
+            """Report a child absent today in Vklass. Requires vklass.write and confirm=true.
 
-        _require_write_scope()
-        if not confirm:
-            raise ValueError("confirm must be true to submit a real Vklass absence report")
-        service = await _current_service(registry)
-        child_id = await _resolve_child(service, child)
-        if child_id is None:
-            raise ValueError("child is required")
-        return await service.report_absence_today(child_id)
+            Vklass applies the school's configured meaning of its Today quick option, which may
+            mean the full day or the remainder of the day. This creates a real absence report.
+            """
 
-    @mcp.tool(annotations=_WRITE)
-    async def vklass_report_absence_period(
-        child: str,
-        start: str,
-        end: str,
-        confirm: bool = False,
-    ) -> dict[str, Any]:
-        """Report a child absent for an ISO 8601 interval. Requires write scope and confirmation.
+            _require_write_scope()
+            if not confirm:
+                raise ValueError("confirm must be true to submit a real Vklass absence report")
+            service = await _current_service(registry)
+            child_id = await _resolve_child(service, child)
+            if child_id is None:
+                raise ValueError("child is required")
+            return await service.report_absence_today(child_id)
 
-        Naive date-times are interpreted in Europe/Stockholm. This creates a real Vklass
-        absence report; both start and end must include a time of day.
-        """
+        @mcp.tool(annotations=_WRITE)
+        async def vklass_report_absence_period(
+            child: str,
+            start: str,
+            end: str,
+            confirm: bool = False,
+        ) -> dict[str, Any]:
+            """Report a child absent for an ISO 8601 interval. Needs write scope and confirmation.
 
-        _require_write_scope()
-        if not confirm:
-            raise ValueError("confirm must be true to submit a real Vklass absence report")
-        service = await _current_service(registry)
-        child_id = await _resolve_child(service, child)
-        if child_id is None:
-            raise ValueError("child is required")
-        start_at = _absence_datetime(start, "start")
-        end_at = _absence_datetime(end, "end")
-        return await service.report_absence_period(child_id, start_at, end_at)
+            Naive date-times are interpreted in Europe/Stockholm. This creates a real Vklass
+            absence report; both start and end must include a time of day.
+            """
+
+            _require_write_scope()
+            if not confirm:
+                raise ValueError("confirm must be true to submit a real Vklass absence report")
+            service = await _current_service(registry)
+            child_id = await _resolve_child(service, child)
+            if child_id is None:
+                raise ValueError("child is required")
+            start_at = _absence_datetime(start, "start")
+            end_at = _absence_datetime(end, "end")
+            return await service.report_absence_period(child_id, start_at, end_at)
 
     @mcp.tool(annotations=_READ_ONLY)
     async def vklass_list_weekly_letters(
@@ -413,11 +418,12 @@ def _require_write_scope() -> None:
         raise PermissionError("the OAuth token does not grant the vklass.write scope")
 
 
-def capabilities_payload(scopes: list[str]) -> dict[str, Any]:
+def capabilities_payload(scopes: list[str], *, server_read_only: bool = False) -> dict[str, Any]:
     """Describe features and whether the current token may write."""
 
     return {
-        "read_only": "vklass.write" not in scopes,
+        "read_only": server_read_only or "vklass.write" not in scopes,
+        "server_read_only": server_read_only,
         "write_scope": "vklass.write",
         "features": CAPABILITIES,
     }

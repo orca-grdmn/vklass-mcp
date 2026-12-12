@@ -241,6 +241,9 @@ class OAuthProvider(
             registered_scopes
         ):
             raise AuthorizeError("invalid_scope", "requested scope is not registered")
+        if self.settings.read_only:
+            # Read-only server: never grant write, even to clients registered for it.
+            requested_scopes.discard("vklass.write")
         params = params.model_copy(update={"scopes": sorted(requested_scopes)})
         if not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", params.code_challenge):
             raise AuthorizeError("invalid_request", "invalid S256 PKCE challenge")

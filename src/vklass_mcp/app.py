@@ -81,7 +81,9 @@ class Application:
         )
         registration_options = ClientRegistrationOptions(
             enabled=True,
-            valid_scopes=SCOPES,
+            # A read-only server only registers read clients; clients registered for
+            # vklass.write before the switch get read only (see OAuthProvider.authorize).
+            valid_scopes=["vklass.read"] if settings.read_only else SCOPES,
             default_scopes=["vklass.read"],
             client_secret_expiry_seconds=31_536_000,
         )
@@ -98,9 +100,14 @@ class Application:
             "Vklass",
             instructions=(
                 "Access only the authenticated user's own Vklass guardian account. "
-                "Absence-reporting tools create real Vklass reports, require vklass.write, and "
-                "must only be called after explicit user confirmation. Never automatically retry "
-                "a write whose outcome is unknown. Synchronization only refreshes caches and "
+                + (
+                    "This server is read-only: absence reporting is not available. "
+                    if settings.read_only
+                    else "Absence-reporting tools create real Vklass reports, require "
+                    "vklass.write, and must only be called after explicit user confirmation. "
+                    "Never automatically retry a write whose outcome is unknown. "
+                )
+                + "Synchronization only refreshes caches and "
                 "returns status/counts, never the requested records. After synchronizing, always "
                 "call the relevant list/get tool before answering a data question. For "
                 "omsorgsschema, care/fritids hours, or drop-off/pick-up questions—including "
@@ -117,7 +124,7 @@ class Application:
             json_response=True,
             transport_security=transport_security,
         )
-        register_tools(self.mcp, self.registry)
+        register_tools(self.mcp, self.registry, read_only=settings.read_only)
         register_auth_routes(self.mcp, self.provider, self.registry, settings)
         self._register_public_routes()
         mcp_app = self.mcp.streamable_http_app()
