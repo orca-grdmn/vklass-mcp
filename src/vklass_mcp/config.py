@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     database_name: str = "vklass.db"
     session_name: str = "session.json.fernet"
 
-    municipality: Literal["goteborg"] = "goteborg"
+    municipality: Literal["goteborg", "botkyrka"] = "goteborg"
     organisation_id: int = 190
     sync_interval_seconds: int = Field(default=1800, ge=300)
     keepalive_interval_seconds: int = Field(default=600, ge=300)

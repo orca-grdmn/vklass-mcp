@@ -145,8 +145,19 @@ Differences from the Göteborg module that a Botkyrka module must handle:
   query string (Göteborg's SAML hand-offs are POST forms). That is a
   different request shape, so the redirect-following helpers need review.
 - The IdP shows a method chooser (`/wa/chooseAuthmech`, `/wa/auth?authmech=`)
-  instead of Göteborg's `ITFIM_WAYF_IDP` button list. Which `authmech` value
-  means BankID/Freja is not recorded here.
+  instead of Göteborg's `ITFIM_WAYF_IDP` button list. The BankID `authmech`
+  value is an opaque id, so the module picks it by label (format below).
+
+Response formats observed in the capture (structure only, ids replaced):
+
+- Chooser options: the `authmechs` query value on `/wa/chooseAuthmech` is a
+  `;`-separated list of `id:label` pairs, for example
+  `<id>:BankID och Freja eID;Logga in som Elev:Logga in som Elev;<id>:Logga in som Personal`.
+  The chosen pair's id is sent as `/wa/auth?authmech=<id>`.
+- eID Connect methods: `/web/res/api/methods` returns a JSON list of objects
+  with an `id` key and a `name` key, for example
+  `{"id": "<id>", "name": "BankID annan enhet (loa3-default)"}`. The chosen
+  object's `id` is sent as the `id` query parameter of `/id/bankid/auth`.
 - The bootstrap URL has no `org` parameter.
 
 ## What is not established (unknown, do not guess)

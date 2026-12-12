@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 
 import aiohttp
 
-from . import goteborg
+from . import botkyrka, goteborg
 from .goteborg import BankIDLoginError, authenticate
 
 QRCallback = Callable[[str], Awaitable[None]]
@@ -16,6 +16,7 @@ Authenticator = Callable[[aiohttp.ClientSession, QRCallback, int], Awaitable[Non
 # allow-list and receives the configured ``organisation_id``.
 AUTHENTICATORS: dict[str, Authenticator] = {
     "goteborg": goteborg.authenticate,
+    "botkyrka": botkyrka.authenticate,
 }
 
 
