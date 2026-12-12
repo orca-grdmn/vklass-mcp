@@ -426,24 +426,34 @@ def capabilities_payload(scopes: list[str]) -> dict[str, Any]:
 def record_matches_child(record: dict[str, Any], child_name: str) -> bool:
     """Whether a news record is for ``child_name``.
 
-    News records carry no child id; Vklass lists the targeted wards by name in the
-    raw item's ``children`` (their ids are 0). Items without that list are general
-    and match every child.
+    News records carry no child id: Vklass lists the targeted wards in the raw item's
+    ``children`` with id 0 and only a first name, and the news feed ignores per-child
+    parameters. Match that first name exactly against any word of the ward's name (the
+    ward name's word order is not guaranteed). Items without the list are general and
+    match every child.
     """
 
     children = (record.get("data") or {}).get("children")
     if not isinstance(children, list):
         return True
-    names = [
-        str(item.get("name") or item.get("fullName") or item.get("text") or "").casefold()
+    names = {
+        str(
+            item.get("firstName")
+            or item.get("name")
+            or item.get("fullName")
+            or item.get("text")
+            or ""
+        )
+        .strip()
+        .casefold()
         for item in children
         if isinstance(item, dict)
-    ]
-    names = [name for name in names if name]
+    }
+    names.discard("")
     if not names:
         return True
-    wanted = child_name.casefold()
-    return any(name in wanted or wanted in name for name in names)
+    words = set(child_name.casefold().split())
+    return any(name in words or set(name.split()) <= words for name in names)
 
 
 async def _news_for_child(

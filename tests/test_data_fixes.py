@@ -35,7 +35,6 @@ def test_news_child_filter_matches_by_name() -> None:
     targeted = {"data": {"children": [{"id": 0, "value": "0", "name": "Alva Example"}]}}
     general = {"data": {"title": "Till alla vårdnadshavare"}}
     assert record_matches_child(targeted, "Alva Example")
-    assert record_matches_child(targeted, "Alva")
     assert not record_matches_child(targeted, "Bo Example")
     assert record_matches_child(general, "Bo Example")
     assert record_matches_child({"data": {"children": [{"id": 0}]}}, "Bo Example")
@@ -105,3 +104,13 @@ def test_news_article_unknown_layout_returns_none() -> None:
 
     assert parse_news_article("<html><body>menu only</body></html>", "5") is None
     assert parse_news_article(_news_page([{"id": 1}], 1), "2") is None
+
+
+def test_news_child_filter_uses_exact_first_names() -> None:
+    ali = {"data": {"children": [{"id": 0, "value": "0", "firstName": "Ali", "name": "Ali"}]}}
+    assert record_matches_child(ali, "Ali Example")
+    assert record_matches_child(ali, "Example Ali")  # surname-first ward names
+    assert not record_matches_child(ali, "Alice Example")  # no prefix matches
+    full = {"data": {"children": [{"id": 0, "name": "Alva Example"}]}}
+    assert record_matches_child(full, "Alva Example")
+    assert not record_matches_child(full, "Alva Other")
