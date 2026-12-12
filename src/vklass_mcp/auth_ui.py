@@ -216,7 +216,9 @@ async def _run_bankid(
                     return
                 flow.status = "authenticating"
             await client.open()
-            await client.authenticate_bankid(settings.organisation_id, show_qr)
+            await client.authenticate_bankid(
+                settings.organisation_id, show_qr, settings.municipality
+            )
             identity_html = await client.account_page()
             vklass_user_id, display_name = parse_account_identity(identity_html)
             subject = provider.subject_for_vklass_user(vklass_user_id)

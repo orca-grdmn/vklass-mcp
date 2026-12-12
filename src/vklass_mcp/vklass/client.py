@@ -17,7 +17,7 @@ from bs4 import BeautifulSoup
 from yarl import URL
 
 from vklass_mcp.parsers import parse_absence_form, plain_text
-from vklass_mcp.vklass.auth import authenticate as authenticate_goteborg
+from vklass_mcp.vklass.auth import get_authenticator
 
 _LOG = logging.getLogger(__name__)
 
@@ -84,13 +84,19 @@ class VklassClient:
             self._last_cookie = value.strip()
             return await self._verify_unlocked()
 
-    async def authenticate_bankid(self, organisation_id: int, qr_callback: QRCallback) -> None:
+    async def authenticate_bankid(
+        self,
+        organisation_id: int,
+        qr_callback: QRCallback,
+        municipality: str = "goteborg",
+    ) -> None:
+        authenticator = get_authenticator(municipality)
         async with self._operation_lock:
             session = self._session
             self.authenticated = False
             self._last_cookie = None
             session.cookie_jar.clear()
-            await authenticate_goteborg(session, qr_callback, organisation_id)
+            await authenticator(session, qr_callback, organisation_id)
             if not await self._verify_unlocked():
                 raise AuthenticationRequired(
                     "BankID completed but Vklass did not accept the session"

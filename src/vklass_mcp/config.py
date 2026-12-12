@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import cached_property
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic import Field, SecretStr
@@ -33,6 +34,7 @@ class Settings(BaseSettings):
     database_name: str = "vklass.db"
     session_name: str = "session.json.fernet"
 
+    municipality: Literal["goteborg"] = "goteborg"
     organisation_id: int = 190
     sync_interval_seconds: int = Field(default=1800, ge=300)
     keepalive_interval_seconds: int = Field(default=600, ge=300)
