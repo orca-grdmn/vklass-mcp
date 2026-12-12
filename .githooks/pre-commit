@@ -1,0 +1,8 @@
+#!/bin/sh
+# Block personal data and (if installed) secrets from being committed.
+# Enable once per clone with: make install-hooks
+set -e
+python3 -I scripts/privacy_check.py --staged
+if command -v betterleaks >/dev/null 2>&1; then
+    betterleaks git --pre-commit --staged --no-banner
+fi
