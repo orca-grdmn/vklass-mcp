@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make test)",
+      "Bash(make lint)",
+      "Bash(make check)",
+      "Bash(make format)",
+      "Bash(make sync)",
+      "Bash(uv run pytest:*)",
+      "Bash(uv run ruff:*)",
+      "Bash(uv run mypy:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ],
+    "deny": [
+      "Bash(ssh:*)",
+      "Bash(scp:*)",
+      "Bash(rsync:*)",
+      "Bash(*deploy.sh*)",
+      "Bash(make install-quadlet)",
+      "Bash(podman save:*)",
+      "Bash(podman push:*)",
+      "Bash(git push upstream:*)",
+      "Bash(git push * upstream*)",
+      "Bash(gh pr create:*perapp*)",
+      "Bash(gh * --repo perapp/*)",
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  }
+}

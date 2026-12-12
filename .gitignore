@@ -24,3 +24,14 @@ state/
 .vscode/
 .idea/
 .DS_Store
+
+# Claude Code local overrides
+.claude/settings.local.json
+
+# Captured traffic / raw fixtures (may contain live session data)
+*.har
+*.pcap
+captures/
+*.p12
+*.pfx
+*.jks
