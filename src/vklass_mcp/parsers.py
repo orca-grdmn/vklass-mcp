@@ -567,13 +567,24 @@ def _iso_date(value: Any) -> str | None:
     elif isinstance(value, date):
         parsed = datetime.combine(value, time.min, ZoneInfo("Europe/Stockholm"))
     else:
+        text = str(value).strip()
         try:
-            parsed = date_parser.parse(str(value), dayfirst=True)
-        except (ValueError, TypeError, OverflowError):
-            return str(value)
+            # ISO first: dayfirst parsing would read 2026-12-11 as 12 November.
+            parsed = datetime.fromisoformat(text)
+        except ValueError:
+            try:
+                parsed = date_parser.parse(text, dayfirst=True)
+            except (ValueError, TypeError, OverflowError):
+                return text
+    if parsed.year <= 1:
+        # .NET DateTime.MinValue (0001-01-01) means "no date" in Vklass payloads.
+        return None
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
-    return parsed.astimezone(UTC).isoformat()
+    try:
+        return parsed.astimezone(UTC).isoformat()
+    except OverflowError:
+        return None
 
 
 def _care_time(value: Any) -> str | None:

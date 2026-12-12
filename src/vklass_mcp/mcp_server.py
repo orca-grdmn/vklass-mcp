@@ -45,11 +45,8 @@ def register_tools(mcp: FastMCP[Any], registry: UserRegistry) -> None:
     async def vklass_capabilities() -> dict[str, Any]:
         """List Vklass features and the implementation/support level of each."""
 
-        return {
-            "read_only": False,
-            "write_scope": "vklass.write",
-            "features": CAPABILITIES,
-        }
+        token = get_access_token()
+        return capabilities_payload(token.scopes if token else [])
 
     @mcp.tool(annotations=_READ_ONLY)
     async def vklass_status() -> dict[str, Any]:
@@ -133,13 +130,13 @@ def register_tools(mcp: FastMCP[Any], registry: UserRegistry) -> None:
 
         service = await _current_service(registry)
         child_id = await _resolve_child(service, child)
-        records = await service.store.query_records(
+        records = await _news_for_child(
+            service,
+            child_id,
             kinds=["weekly_letter"],
-            child_id=child_id,
-            start_at=_normalize_date(since),
+            since=_normalize_date(since),
             query=query,
             limit=limit,
-            newest_first=True,
         )
         return [_public_record(record, preview=True) for record in records]
 
@@ -164,13 +161,13 @@ def register_tools(mcp: FastMCP[Any], registry: UserRegistry) -> None:
 
         service = await _current_service(registry)
         child_id = await _resolve_child(service, child)
-        records = await service.store.query_records(
+        records = await _news_for_child(
+            service,
+            child_id,
             kinds=["news", "weekly_letter"],
-            child_id=child_id,
-            start_at=_normalize_date(since),
+            since=_normalize_date(since),
             query=query,
             limit=limit,
-            newest_first=True,
         )
         return [_public_record(record, preview=True) for record in records]
 
@@ -414,6 +411,65 @@ def _require_write_scope() -> None:
     token = get_access_token()
     if token is None or "vklass.write" not in token.scopes:
         raise PermissionError("the OAuth token does not grant the vklass.write scope")
+
+
+def capabilities_payload(scopes: list[str]) -> dict[str, Any]:
+    """Describe features and whether the current token may write."""
+
+    return {
+        "read_only": "vklass.write" not in scopes,
+        "write_scope": "vklass.write",
+        "features": CAPABILITIES,
+    }
+
+
+def record_matches_child(record: dict[str, Any], child_name: str) -> bool:
+    """Whether a news record is for ``child_name``.
+
+    News records carry no child id; Vklass lists the targeted wards by name in the
+    raw item's ``children`` (their ids are 0). Items without that list are general
+    and match every child.
+    """
+
+    children = (record.get("data") or {}).get("children")
+    if not isinstance(children, list):
+        return True
+    names = [
+        str(item.get("name") or item.get("fullName") or item.get("text") or "").casefold()
+        for item in children
+        if isinstance(item, dict)
+    ]
+    names = [name for name in names if name]
+    if not names:
+        return True
+    wanted = child_name.casefold()
+    return any(name in wanted or wanted in name for name in names)
+
+
+async def _news_for_child(
+    service: VklassService,
+    child_id: str | None,
+    *,
+    kinds: list[str],
+    since: str | None,
+    query: str | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    if child_id is None:
+        return await service.store.query_records(
+            kinds=kinds, start_at=since, query=query, limit=limit, newest_first=True
+        )
+    children = await service.store.list_children()
+    name = next((str(c["name"]) for c in children if str(c["id"]) == child_id), "")
+    records = await service.store.query_records(
+        kinds=kinds,
+        child_id=child_id,
+        start_at=since,
+        query=query,
+        limit=min(limit * 5, 1000),
+        newest_first=True,
+    )
+    return [record for record in records if record_matches_child(record, name)][:limit]
 
 
 async def _resolve_child(service: VklassService, value: str | None) -> str | None:
